@@ -341,15 +341,13 @@ public class ThrottleQueueTaskDispatcher extends QueueTaskDispatcher {
         // of the queued item we were asked to compare to.
         if (computer != null) {
             for (Executor exec : computer.getAllExecutors()) {
-                // TODO: refactor into a nameEquals helper method
                 final Queue.Executable currentExecutable = exec.getCurrentExecutable();
                 final SubTask parentTask = currentExecutable != null ? currentExecutable.getParent() : null;
-                if (currentExecutable != null
-                        && parentTask.getOwnerTask().getName().equals(item.task.getName())) {
+                if (currentExecutable != null && parentTask.getOwnerTask().equals(item.task)) {
                     List<ParameterValue> executingUnitParams = getParametersFromWorkUnit(exec.getCurrentWorkUnit());
                     executingUnitParams = doFilterParams(paramsToCompare, executingUnitParams);
 
-                    // An already executing work unit (of the same name) can have more
+                    // An already executing work unit (of the same job) can have more
                     // parameters than the queued item, e.g. due to env injection or by
                     // unfiltered inheritance of "unsupported officially" from a caller.
                     // Note that similar inheritance can also get more parameters into
