@@ -3,6 +3,7 @@ package hudson.plugins.throttleconcurrents;
 import edu.umd.cs.findbugs.annotations.CheckForNull;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import hudson.Extension;
+import hudson.ExtensionList;
 import hudson.Util;
 import hudson.matrix.MatrixConfiguration;
 import hudson.matrix.MatrixProject;
@@ -374,8 +375,13 @@ public class ThrottleJobProperty extends JobProperty<Job<?, ?>> {
         }
     }
 
+    /**
+     * Gets the descriptor. The queue asks for it for every queued item each time it looks for an executor, so this
+     * finds it by its type with {@link ExtensionList#lookupSingleton}, rather than through
+     * {@link Jenkins#getDescriptorByType}, which checks every descriptor in turn.
+     */
     public static DescriptorImpl fetchDescriptor() {
-        return Jenkins.get().getDescriptorByType(DescriptorImpl.class);
+        return ExtensionList.lookupSingleton(DescriptorImpl.class);
     }
 
     @Extension
