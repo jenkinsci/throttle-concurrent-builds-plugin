@@ -49,6 +49,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -320,6 +321,48 @@ class ThrottleJobPropertyFreestyleTest {
         assertEquals(1, agent.toComputer().countBusy());
         secondRunSeq.done();
         j.assertBuildStatusSuccess(j.waitForCompletion(secondRun));
+    }
+
+    @Issue("JENKINS-72506")
+    @Test
+    void limitOneJobWithMatchingParamsIgnoresSameNameInOtherFolder() throws Exception {
+        Node agent = TestUtil.setupAgent(j, firstAgentTmp, agents, null, 2, null);
+        SequenceLock firstSeq = new SequenceLock();
+        SequenceLock secondSeq = new SequenceLock();
+        FreeStyleProject first = createProjectLimitedByParams("folder1", agent, firstSeq);
+        FreeStyleProject second = createProjectLimitedByParams("folder2", agent, secondSeq);
+
+        FreeStyleBuild firstRun = first.scheduleBuild2(0).waitForStart();
+        firstSeq.phase(1);
+
+        // Same name and same parameters, but a different job
+        FreeStyleBuild secondRun = second.scheduleBuild2(0).getStartCondition().get(1, TimeUnit.MINUTES);
+        secondSeq.phase(1);
+        assertEquals(2, agent.toComputer().countBusy());
+
+        firstSeq.done();
+        j.assertBuildStatusSuccess(j.waitForCompletion(firstRun));
+        secondSeq.done();
+        j.assertBuildStatusSuccess(j.waitForCompletion(secondRun));
+    }
+
+    private FreeStyleProject createProjectLimitedByParams(String folderName, Node agent, SequenceLock seq)
+            throws Exception {
+        FreeStyleProject project =
+                j.createProject(Folder.class, folderName).createProject(FreeStyleProject.class, "main");
+        project.setAssignedNode(agent);
+        project.addProperty(new ParametersDefinitionProperty(new StringParameterDefinition("FOO", "foo", "")));
+        project.addProperty(new ThrottleJobProperty(
+                null, // maxConcurrentPerNode
+                null, // maxConcurrentTotal
+                Collections.emptyList(),
+                true, // throttleEnabled
+                TestUtil.THROTTLE_OPTION_PROJECT, // throttleOption
+                true, // limitOneJobWithMatchingParams
+                "FOO", // paramsToUse for the previous flag
+                ThrottleMatrixProjectOptions.DEFAULT));
+        project.getBuildersList().add(new SequenceLockBuilder(seq));
+        return project;
     }
 
     @Issue("JENKINS-25326")
